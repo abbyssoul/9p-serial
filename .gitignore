@@ -1,0 +1,6 @@
+build/
+*.o
+mount.9pserial
+__pycache__/
+*.py[cod]
+.pio/
