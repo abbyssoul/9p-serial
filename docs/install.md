@@ -1,14 +1,11 @@
-# Local installation of mount.9pserial
+# Installation of the mount helpers
 
-Status: the helper has not been implemented yet. This document defines the
-local build and installation interface that Milestone 1 must provide. The
-commands below should become executable as soon as the helper and its Makefile
-land.
+This is how to build, install and package `mount.9pserial` and `mount.9ps`. The
+examples use the former. Everything holds for both unless it says otherwise.
 
-The helper is expected to remain useful even after related kernel improvements
-are released. The kernel can accept and carry a file descriptor, but userspace
-is still the appropriate place to open a serial device and configure baud rate,
-raw mode, parity, flow control, permissions, and board-reset behavior.
+The helpers are expected to remain useful even after related kernel improvements
+are released. The kernel can accept and carry a file descriptor, but userspace is
+the appropriate place to configure a serial device, or to verify certificates.
 
 ## Prerequisites
 
@@ -21,12 +18,13 @@ The running kernel needs:
 For modular kernels, the corresponding modules can normally be loaded with:
 
 ```sh
-sudo modprobe 9pnet_fd
-sudo modprobe 9p
+sudo modprobe -a 9p 9pnet_fd
 ```
 
-Building the first helper should require only a C compiler, libc development
-headers, and `make`. Mounting normally requires root or an environment with
+Building `mount.9pserial` requires only a C compiler, libc development headers,
+and `make`. `mount.9ps` also needs OpenSSL 3.0 or later with its headers, and
+`pkg-config` (`libssl-dev pkg-config` on Debian). With `TLS=no` in the call of
+`make`, also for `install`, only the former is built. Mounting normally requires root or an environment with
 the appropriate mount capability. The user opening the serial device must also
 have permission to access it.
 
@@ -38,10 +36,11 @@ From the repository root:
 make -C mount-helper
 ```
 
-The resulting executable should be:
+The resulting executables are:
 
 ```text
 mount-helper/mount.9pserial
+mount-helper/mount.9ps
 ```
 
 Run the test suite before installation:
@@ -85,9 +84,8 @@ For the filesystem type `9pserial`, `mount(8)` therefore expects:
 /sbin/mount.9pserial
 ```
 
-The helper's Makefile should provide an install target that installs the real
-binary under `/usr/local/sbin` and creates the `/sbin/mount.9pserial` entry
-needed by `mount(8)`:
+The install target installs the binaries under `/usr/local/sbin` and creates the
+entries in `/sbin` needed by `mount(8)`, as links:
 
 ```sh
 sudo make -C mount-helper install
@@ -100,11 +98,10 @@ sudo mount -t 9pserial /dev/ttyACM0 /mnt/board \
     -o baud=115200,version=9p2000,msize=4096,cache=none,access=any
 ```
 
-The install target must not make the helper setuid. Privileged use should go
+The helpers are not setuid and must not be made so. Privileged use should go
 through the system's normal `sudo`, mount capability, or service policy.
 
-The Makefile should support standard overrides for local packaging and
-distribution builds:
+There are the usual overrides for local packaging and distribution builds:
 
 ```sh
 make -C mount-helper install \
@@ -113,14 +110,17 @@ make -C mount-helper install \
     MOUNT_HELPER_DIR=/sbin
 ```
 
-It should also provide a symmetric uninstall target:
+No links are made if `MOUNT_HELPER_DIR` is empty, or the same directory as the one
+of the binaries, as with `PREFIX=/usr` where `/sbin` is a link to `/usr/sbin`.
+
+There is a symmetric uninstall target:
 
 ```sh
 sudo make -C mount-helper uninstall
 ```
 
-Uninstall must remove only paths created by this project and must refuse to
-replace or remove an unrelated existing `/sbin/mount.9pserial`.
+Both refuse to replace or remove an unrelated program of the same name in
+`/sbin`.
 
 ## Per-user installation
 
@@ -166,21 +166,6 @@ runtime feature detection, not by parsing the kernel version:
 The helper should continue supporting the legacy path for a substantial period
 after a new kernel API is released. Distribution kernels, embedded systems,
 and developer machines often lag upstream releases.
-
-## Installation acceptance criteria
-
-Before the helper is considered ready for external testers, it should provide:
-
-- `make`, `make check`, `make install`, and `make uninstall`;
-- `DESTDIR`, `PREFIX`, and `MOUNT_HELPER_DIR` overrides;
-- a `mount.9pserial(8)` manual page;
-- `--help` and `--version` output;
-- direct invocation from the build tree;
-- invocation through `mount -t 9pserial` after system installation;
-- clear diagnostics for missing kernel modules, device permissions, termios
-  failures, and mount failures;
-- no setuid installation; and
-- tested cleanup that does not overwrite or delete unrelated system files.
 
 ## Future packaging
 

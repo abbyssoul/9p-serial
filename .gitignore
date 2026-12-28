@@ -1,6 +1,9 @@
 build/
 *.o
-mount.9pserial
+mount-helper/mount.9pserial
+mount-helper/mount.9ps
+mount-helper/test_helper
+mount-helper/test_relay
 __pycache__/
 *.py[cod]
 .pio/

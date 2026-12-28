@@ -1,0 +1,214 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.TH MOUNT.9PSERIAL 8 "2026-12-23" "9p-serial 0.2.0" "System Administration"
+.SH NAME
+mount.9pserial \- mount a 9P2000 filesystem exported over a serial byte stream
+.SH SYNOPSIS
+.B mount.9pserial
+.I device mountpoint
+.RB [ -o
+.IR options ]
+.RB [ flags ]
+.br
+.B mount -t 9pserial
+.I device mountpoint
+.RB [ -o
+.IR options ]
+.SH DESCRIPTION
+.B mount.9pserial
+opens a serial or pseudo-terminal
+.I device
+in raw 8N1 mode and mounts the 9P2000 filesystem served on the other end of
+the byte stream, reusing the existing Linux 9P
+.B trans=fd
+transport.
+.PP
+The helper opens the device with
+.BR O_RDWR ,
+.BR O_NOCTTY ,
+and
+.BR O_NONBLOCK ,
+places the line into raw mode (no echo, no canonical processing, no
+.B IXON
+or
+.B IXOFF
+software flow control, 8 data bits, no parity, one stop bit), then calls
+.BR mount (2)
+with filesystem type
+.B 9p
+passing the open descriptor as both
+.B rfdno
+and
+.BR wfdno .
+The descriptor is held open until
+.BR mount (2)
+returns, after which the kernel holds its own reference and the helper closes
+its copy.
+.PP
+By default the mount is performed with
+.BR MS_NODEV ,
+.BR MS_NOSUID ,
+and
+.BR MS_NOEXEC .
+.SH OPTIONS
+Options are supplied through
+.BR -o ,
+a comma-separated list.  Three classes of option are recognised.
+.SS Helper options
+.TP
+.BI baud= rate
+Set the serial baud rate, for example
+.BR baud=115200 .
+Common rates from 1200 up to the platform maximum are supported.
+.TP
+.B rtscts
+Enable RTS/CTS hardware flow control
+.RB ( CRTSCTS ).
+.TP
+.B exclusive
+Request exclusive terminal ownership
+.RB ( TIOCEXCL ).
+.SS Generic VFS flags
+.BR ro ,
+.BR rw ,
+.BR nodev ,
+.BR dev ,
+.BR nosuid ,
+.BR suid ,
+.BR noexec ,
+.BR exec ,
+.BR sync ,
+.BR noatime ,
+and similar flags are translated to the corresponding
+.BR mount (2)
+.B MS_*
+flags.
+.SS 9P options
+Any other token, such as
+.BR version=9p2000 ,
+.BR msize=4096 ,
+.BR cache=none ,
+or
+.BR access=any ,
+is passed through to the 9P kernel client.  If not given, the helper supplies
+the defaults
+.BR trans=fd , version=9p2000 , msize=4096 , cache=none , access=any .
+The
+.B rfdno
+and
+.B wfdno
+options are always set by the helper and cannot be overridden.
+.SH FLAGS
+.TP
+.BR -o " " \fIopts\fR
+Comma-separated option list (may be repeated).
+.TP
+.BR -r ", " --read-only
+Mount read-only.
+.TP
+.B -w
+Mount read-write.
+.TP
+.BR -f ", " --dry-run
+Open and configure the device but do not call
+.BR mount (2);
+print the settings that would be used.  Useful for testing without privilege.
+.TP
+.BR -v ", " --verbose
+Print diagnostics on standard error.
+.TP
+.BI --baud " rate"
+Equivalent to
+.BI -o\ baud= rate \fR.
+.TP
+.B --rtscts
+Equivalent to
+.BR "-o rtscts" .
+.TP
+.B --exclusive
+Equivalent to
+.BR "-o exclusive" .
+.TP
+.BI --mount-api " auto|legacy|fd"
+Select the kernel mount API.  Phase 1 uses the legacy single-call
+.BR mount (2)
+path;
+.B auto
+resolves to
+.BR legacy .
+.B fd
+is reserved for a future kernel with a typed-descriptor 9P parameter and
+currently falls back to the legacy path.
+.TP
+.BI -N " namespace"
+Mount in another mount namespace, given by a process id or a path.
+.TP
+.BR -s ", " -n ", " -t
+Accepted for
+.BR mount (8)
+external-helper compatibility.
+.TP
+.B --help
+Print usage and exit.
+.TP
+.B --version
+Print the version and exit.
+.SH EXIT STATUS
+Returns 0 on success and non-zero on any parsing, device, configuration, or
+mount error.
+.SH EXAMPLES
+Mount a board on
+.B /dev/ttyACM0
+directly from the build tree:
+.PP
+.RS
+.EX
+sudo ./mount.9pserial /dev/ttyACM0 /mnt/board -o baud=115200
+.EE
+.RE
+.PP
+After installation, through
+.BR mount (8):
+.PP
+.RS
+.EX
+sudo mount -t 9pserial /dev/ttyACM0 /mnt/board -o baud=115200,msize=4096
+.EE
+.RE
+.PP
+Inspect the computed configuration without mounting:
+.PP
+.RS
+.EX
+\&./mount.9pserial /dev/pts/7 /mnt/board -o baud=115200 --dry-run
+.EE
+.RE
+.SH REQUIREMENTS
+The running kernel must provide
+.BR CONFIG_9P_FS ,
+.BR CONFIG_NET_9P ,
+and
+.BR CONFIG_NET_9P_FD .
+On modular kernels load them with
+.BR "modprobe -a 9p 9pnet_fd" .
+Mounting requires
+.B CAP_SYS_ADMIN
+and permission to open the serial device.
+.SH LIMITATIONS
+The device has to answer
+.BR Twstat ,
+at least for the length of a file: Linux sends it to open a file for writing
+with truncation, as a shell does for
+.BR "echo on > file" .
+.PP
+The raw 9P byte stream has no checksum or resynchronisation; a single lost
+byte on a noisy UART can desynchronise the session.  The FD transport does not
+reconnect automatically after a device hangup or unplug.
+.SH SEE ALSO
+.BR mount.9ps (8),
+.BR mount (8),
+.BR mount (2),
+.BR termios (3)
+.PP
+Linux 9P documentation:
+.UR https://www.kernel.org/doc/html/latest/filesystems/9p.html
+.UE

@@ -107,6 +107,7 @@ For the basic filesystem, implement:
 
 - `Tversion`, `Tattach`, `Twalk`, `Topen`, `Tread`, `Twrite`, `Tclunk`, and
   `Tstat` with their replies;
+- `Twstat` for the length of a file, which `echo on > file` needs;
 - encoded stat records in directory reads;
 - `Tflush` or safe cancellation behavior; and
 - `Rerror` for unsupported requests.
@@ -183,9 +184,31 @@ hangup.
 - Upstream discussion list: `v9fs@lists.linux.dev`
 - Local installation contract: `docs/install.md`
 
-## Working style for the next agent
+## Status
 
-Keep the first milestone small and executable. Validate the risky assumption
-first: that the current kernel FD transport behaves correctly over a raw PTY
-with deliberately fragmented reads and writes. Avoid designing the Arduino
-firmware or new kernel API much further until that end-to-end mount works.
+Phase 1, the proof of concept without changes to the kernel, is built and works:
+mounts of the PTY server were verified as root in a virtual machine with Linux
+6.17, including one-byte fragments and a hangup. A real board has not been tried.
+
+- `mount-helper/` has two helpers that share option parsing, the mount call and
+  errors: `mount.9pserial` for a serial device, and `mount.9ps` for a server over
+  TLS. The latter is the client side of libapsio's `tls:` endpoint.
+- `tests/pty-server/p9server.py` is a 9P2000 server with fragmentation, hangup
+  and malformed-input handling. The tests of `mount.9ps` put TLS around it.
+- `tests/vm/run.sh` runs all tests as root without being root. Use it after every
+  change: only it does real mounts.
+
+Things that were not obvious:
+
+- Linux sends `Twstat` when a shell opens a file for writing. A server without
+  it makes `echo on > file` fail with the odd error 526.
+- OpenSSL does not read while a change of keys waits to be sent. The relay only
+  starts one when the socket has room, or it could wait for ever.
+- `mount(8)` treats `-f` as "do everything but the system call". Both helpers do.
+- The VM's root is an overlay over two devices, which libapsio's `HostFS` refuses
+  to serve. Data for it goes to a tmpfs.
+
+## Next steps
+
+Firmware for a real board, see `docs/plan.md`. For `mount.9ps`: CI that runs
+`tests/vm`, mounts between two machines, and packages.

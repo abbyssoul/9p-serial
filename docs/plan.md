@@ -64,7 +64,10 @@ Relevant code:
 
 ## Milestone 1: zero-kernel-change proof of concept
 
-Status: not started.
+Status: implemented; automated non-privileged and PTY-transport tests pass. The
+real kernel end-to-end mount test is implemented and skips cleanly where mount
+privilege or 9P kernel support is unavailable (see the note at the end of this
+section).
 
 Build a small `mount.9pserial` helper that:
 
@@ -101,6 +104,32 @@ Deliverables:
 - a PTY-based 9P test server;
 - successful `mount`, `ls`, `stat`, `cat`, write, and `umount` operations; and
 - a documented command line for real serial hardware.
+
+### Implementation notes
+
+Delivered:
+
+- `mount-helper/` — C helper (`options`/`tty`/`mount`/`mount_9pserial` separated
+  for testability), `Makefile` (`all`/`check`/`install`/`uninstall` with
+  `DESTDIR`/`PREFIX`/`MOUNT_HELPER_DIR`), `mount.9pserial(8)`, and a warning
+  when `--mount-api=fd` is requested (Phase 1 uses the legacy path).
+- `tests/pty-server/p9server.py` — stdlib-only 9P2000 server (Tversion,
+  Tattach, Twalk, Topen, Tread, Twrite, Tclunk, Tstat, Twstat, Tflush; Rerror
+  otherwise) with a read-only file, a read/write control file, stable QIDs, a
+  bounded fid table, response fragmentation, hangup, and safe malformed/
+  oversized rejection.
+- `tests/integration/test_integration.py` — option/TTY, protocol, real-PTY
+  transport, and privileged mount groups.
+
+Verified without privilege in the development environment: the helper builds
+warning-clean; `make check` passes; the protocol and real-PTY-transport tests
+pass (including one-byte fragmentation); staged install/uninstall behaves and
+refuses to clobber an unrelated helper.
+
+Verified as root in a virtual machine with Linux 6.17 (`tests/vm/run.sh`): the
+real `mount(2)` end to end, through a PTY, with one-byte fragments and with a
+hangup. This found one gap in the server: Linux sends `Twstat` to truncate a
+file when a shell writes to it. Not verified: a real serial device.
 
 ## Milestone 2: typed file descriptors in the kernel mount API
 
@@ -186,7 +215,8 @@ Deliverables:
 
 ## Milestone 4: userspace-quality mount experience
 
-Status: not started.
+Status: in part. Installation, the manual page, errors, `-N` and hardware flow
+control are done. Parity, stop bits, DTR reset and the typed-FD API are not.
 
 Turn the proof-of-concept helper into a robust tool:
 
@@ -230,6 +260,8 @@ least:
 - `Twrite` / `Rwrite`;
 - `Tclunk` / `Rclunk`;
 - `Tstat` / `Rstat`;
+- `Twstat` / `Rwstat`, at least for the length of a writable file and for
+  requests that change nothing: Linux needs it for `echo on > file`;
 - directory reads containing encoded stat entries;
 - `Tflush` / `Rflush`, or safe cancellation behavior; and
 - `Rerror` for unsupported or invalid requests.
