@@ -64,3 +64,7 @@ docs/                 installation, plan, and handover
 Read [docs/install.md](docs/install.md) to install or package it,
 [docs/plan.md](docs/plan.md) for the plan of the serial part, and
 [docs/HANDOVER.md](docs/HANDOVER.md) before working on it.
+
+## License
+
+GPL-2.0-or-later, see [COPYING](COPYING). Each file says so in its first line.

@@ -12,8 +12,8 @@ investigation and decisions that led to it.
 
 ## Workspace
 
-- Experiment repository: `/home/soultaker/workspace/9p-serial`
-- Linux checkout: `/home/soultaker/workspace/external/linux`
+- Experiment repository: <https://github.com/abbyssoul/9p-serial>
+- Linux checkout: a clone of the kernel beside it
 - Linux checkout state at handover: no 9P implementation changes were made.
   The plan was moved out of that checkout into this repository.
 

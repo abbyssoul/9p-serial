@@ -1,6 +1,6 @@
 # Mounting a 9P Filesystem over a Serial Device
 
-Project repository: `/home/soultaker/workspace/9p-serial`
+Project repository: <https://github.com/abbyssoul/9p-serial>
 
 ## Goal
 
